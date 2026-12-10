@@ -1169,10 +1169,8 @@ impl ValyuClient {
     /// Create a monitor (`POST /v1/monitor`).
     ///
     /// The response includes `webhook_secret` when `webhook_url` is set; it is only returned once.
-    /// Any API key can create a monitor, including a budget-capped one: the monitor's spend
-    /// counts against the cap of the key that created it. Returns `402` with code
-    /// `spend_cap_reached` (raise the key's spend cap) or `insufficient_credits` (top up)
-    /// when today's charge cannot be paid.
+    /// Creating a monitor, or turning research or JSON output on, needs an API key without a
+    /// spend cap.
     pub async fn monitor_create(&self, request: &MonitorCreateRequest) -> Result<Monitor> {
         let url = self.monitor_url(&[], &[]);
         self.monitor_send(Method::POST, &url, Some(request)).await
@@ -1222,9 +1220,6 @@ impl ValyuClient {
     }
 
     /// Resume a paused monitor (`PATCH /v1/monitor/{id}` with `{"active": true}`).
-    ///
-    /// Returns `402` with code `spend_cap_reached` (raise the creating key's spend cap) or
-    /// `insufficient_credits` (top up) when today's charge cannot be paid.
     pub async fn monitor_resume(&self, monitor_id: impl AsRef<str>) -> Result<Monitor> {
         self.monitor_update(monitor_id, &MonitorUpdateRequest::new().with_active(true))
             .await

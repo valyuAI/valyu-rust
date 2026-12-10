@@ -996,9 +996,8 @@ pub enum MonitorWebhookEvent {
         /// ISO 8601 send time.
         sent_at: String,
     },
-    /// `monitor.paused`: the system paused the monitor because the creating key's
-    /// spend cap or the organisation's balance cannot pay its charge, or (from 1 January
-    /// 2027) the organisation has no subscription plan. Sent once per pause.
+    /// `monitor.paused`: the system paused the monitor; `paused_reason` says why.
+    /// Sent once per pause.
     #[serde(rename = "monitor.paused")]
     Paused {
         /// Monitor UUID.
