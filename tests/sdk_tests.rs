@@ -1479,3 +1479,14 @@ fn test_monitor_paused_webhook_event_parses() {
         other => panic!("expected monitor.paused, got {other:?}"),
     }
 }
+
+/// Protects DeepResearch status parsing when a deliverable omits optional or internal
+/// fields (`s3_key`, `request`, `url`, `title`): one missing field must not make the
+/// whole status response fail to deserialize.
+#[test]
+fn test_deliverable_result_tolerates_missing_fields() {
+    let value = json!({"id": "d1", "type": "csv", "status": "pending"});
+    let d: valyu::DeliverableResult = serde_json::from_value(value).unwrap();
+    assert_eq!(d.id, "d1");
+    assert!(d.s3_key.is_empty() && d.url.is_empty());
+}

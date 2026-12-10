@@ -1293,6 +1293,7 @@ pub struct DeliverableResult {
     /// Unique deliverable ID.
     pub id: String,
     /// Original request description.
+    #[serde(default)]
     pub request: String,
     /// File type (`"csv"`, `"xlsx"`, `"pptx"`, `"docx"`, `"pdf"`).
     #[serde(rename = "type")]
@@ -1300,12 +1301,15 @@ pub struct DeliverableResult {
     /// Generation status.
     pub status: DeliverableStatus,
     /// Generated filename or title.
+    #[serde(default)]
     pub title: String,
     /// Deliverable content description.
     pub description: Option<String>,
     /// Authenticated URL to download the file.
+    #[serde(default)]
     pub url: String,
-    /// Storage key of the generated file.
+    /// Storage key of the generated file (empty when the API does not send it).
+    #[serde(default)]
     pub s3_key: String,
     /// Number of rows (CSV/XLSX).
     pub row_count: Option<i64>,
