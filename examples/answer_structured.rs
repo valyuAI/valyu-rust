@@ -10,8 +10,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     dotenvy::dotenv().ok();
 
     // Get API key from environment
-    let api_key = env::var("VALYU_API_KEY")
-        .expect("VALYU_API_KEY must be set in .env file");
+    let api_key = env::var("VALYU_API_KEY").expect("VALYU_API_KEY must be set in .env file");
 
     // Create the Valyu client
     let client = ValyuClient::new(api_key);

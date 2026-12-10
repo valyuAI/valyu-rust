@@ -1,12 +1,12 @@
 [package]
 name = "valyu"
-version = "0.2.1"
+version = "0.4.0"
 edition = "2021"
 authors = ["Valyu AI <hirsh@valyu.ai>"]
 description = "Official Rust SDK for the Valyu AI API"
 documentation = "https://docs.rs/valyu"
 homepage = "https://valyu.ai"
-repository = "https://github.com/valyu-network/valyu-rust"
+repository = "https://github.com/valyuAI/valyu-rust"
 license = "MIT OR Apache-2.0"
 keywords = ["valyu", "ai", "search", "api", "sdk"]
 categories = ["api-bindings", "web-programming"]
@@ -17,6 +17,13 @@ reqwest = { version = "0.12", features = ["json"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "2.0"
+tokio = { version = "1", features = ["time"] }
+hmac = "0.12"
+sha2 = "0.10"
+base64 = "0.22"
+hex = "0.4"
+subtle = "2.6"
+urlencoding = "2.1"
 
 [dev-dependencies]
 tokio = { version = "1.42", features = ["full"] }

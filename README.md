@@ -2,14 +2,14 @@
 
 [![Crates.io](https://img.shields.io/crates/v/valyu.svg)](https://crates.io/crates/valyu)
 [![Documentation](https://docs.rs/valyu/badge.svg)](https://docs.rs/valyu)
-[![License](https://img.shields.io/crates/l/valyu.svg)](https://github.com/valyu-network/valyu-rust/blob/main/LICENSE)
-[![Alpha](https://img.shields.io/badge/status-alpha-orange.svg)](https://github.com/valyu-network/valyu-rust)
+[![License](https://img.shields.io/crates/l/valyu.svg)](https://github.com/valyuAI/valyu-rust/blob/main/LICENSE)
+[![Alpha](https://img.shields.io/badge/status-alpha-orange.svg)](https://github.com/valyuAI/valyu-rust)
 
 Official Rust SDK for the [Valyu AI API](https://valyu.ai).
 
 **Search for AIs** - Valyu's Deepsearch API gives AI the context it needs. Integrate trusted, high-quality public and proprietary sources, with full-text multimodal retrieval.
 
-Get **$10 free credits** for the Valyu API when you sign up at [platform.valyu.ai](https://platform.valyu.ai)!
+Get **free credits** for the Valyu API when you sign up at [platform.valyu.ai](https://platform.valyu.ai)!
 No credit card required.
 
 > **⚠️ Alpha Release**: This SDK is currently in alpha. The API is stable, but some features and interfaces may change based on user feedback. We welcome your input!
@@ -31,7 +31,8 @@ We do all the heavy lifting for you - **one unified API** for all data:
 - **Async/await**: Built on tokio and reqwest for efficient async operations
 - **Builder pattern**: Fluent interface for constructing complex search requests
 - **Comprehensive error handling**: Detailed error types for all failure scenarios
-- **Four powerful endpoints**: DeepSearch, Contents, Answer, and DeepResearch APIs
+- **Full API coverage**: Search, Contents (sync and async jobs), Answer, DeepResearch (with deliverables, batches and workflows), Datasources, and Monitor
+- **Webhook verification**: Constant-time Standard Webhooks and `X-Valyu-Signature` verification
 - **Well documented**: Extensive documentation with examples for all features
 - **Production ready**: Designed for reliability and ease of use in production environments
 
@@ -41,7 +42,7 @@ Add this to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-valyu = "0.1"
+valyu = "0.4"
 tokio = { version = "1", features = ["full"] }
 ```
 
@@ -219,6 +220,13 @@ The main client for interacting with the Valyu API.
 - `deepresearch_cancel(task_id) -> Result<DeepResearchOperationResponse>` - Cancel running task
 - `deepresearch_delete(task_id) -> Result<DeepResearchOperationResponse>` - Delete task
 - `research(query: impl Into<String>) -> Result<DeepResearchCreateResponse>` - Simple research with defaults
+- `contents_async`, `get_contents_job`, `wait_for_contents_job` - Async Contents jobs
+- `batch_create`, `batch_status`, `batch_add_tasks`, `batch_list_tasks`, `batch_cancel`, `batch_list`, `batch_wait` - DeepResearch batches
+- `datasources_list`, `datasources_categories` - Browse available datasources
+- `workflows_list`, `workflows_get`, `workflows_versions`, `workflows_preview`, `workflows_create`, `workflows_update`, `workflows_delete` - DeepResearch workflow templates
+- `monitor_*` - Monitor API (see [Monitor](#monitor))
+
+`with_max_rate_limit_retries(n)` sets how many times a `429` response is retried automatically (default 2, honouring `Retry-After`; 0 disables).
 
 ### DeepSearchRequest
 
@@ -334,17 +342,18 @@ Builder for creating comprehensive async research tasks.
 
 #### Constructor
 
-- `new(input: impl Into<String>) -> Self` - Create a new research request
+- `new(query: impl Into<String>) -> Self` - Create a new research request
 
 #### Builder Methods
 
-- `with_mode(mode: DeepResearchMode) -> Self` - Set research mode: `Fast`, `Lite`, or `Heavy`
+- `with_mode(mode: DeepResearchMode) -> Self` - Set research mode: `Instant`, `Fast`, `Standard`, `Heavy`, or `Max`
 - `with_output_formats(formats: Vec<String>) -> Self` - Set output formats: ["markdown"], ["markdown", "pdf"]
 - `with_structured_output(schema: serde_json::Value) -> Self` - Use JSON schema for structured output
 - `with_strategy(strategy: impl Into<String>) -> Self` - Set natural language research strategy
 - `with_search(config: DeepResearchSearchConfig) -> Self` - Set search configuration
 - `with_urls(urls: Vec<String>) -> Self` - Add URLs to extract content from (max 10)
 - `with_files(files: Vec<DeepResearchFileAttachment>) -> Self` - Add file attachments (max 10)
+- `with_deliverables(items) -> Self` - Request file deliverables (CSV, XLSX, PPTX, DOCX, PDF; max 10)
 - `with_mcp_servers(servers: Vec<DeepResearchMCPServerConfig>) -> Self` - Add MCP servers (max 5)
 - `with_code_execution(enabled: bool) -> Self` - Enable/disable code execution
 - `with_previous_reports(ids: Vec<String>) -> Self` - Use previous reports as context (max 3)
@@ -353,25 +362,205 @@ Builder for creating comprehensive async research tasks.
 
 ### DeepResearchMode
 
-Research mode options:
-- `Fast` - Quick lookups, simple questions (1-2 min, $0.15)
-- `Lite` - Moderate research depth (5-10 min, $0.50)
-- `Heavy` - Comprehensive analysis (15-90 min, $1.50)
+Research mode options (see [docs.valyu.ai](https://docs.valyu.ai) for current pricing):
+- `Instant` - Short cited answer
+- `Fast` - Quick lookups, simple questions
+- `Standard` - Balanced research depth (default)
+- `Heavy` - Comprehensive analysis
+- `Max` - Deepest research tier
+- `Lite` - Deprecated alias for `Standard` (sent as `"standard"`)
+
+### Deliverables
+
+Request generated files alongside the report. Each entry is a file type string or a structured `Deliverable`:
+
+```rust
+use valyu::{DeepResearchCreateRequest, Deliverable, DeliverableInput, DeliverableType};
+
+let request = DeepResearchCreateRequest::new("Phase 3 obesity trials since 2024")
+    .with_deliverables([
+        DeliverableInput::from(DeliverableType::Csv),
+        Deliverable::new(DeliverableType::Xlsx, "One row per trial")
+            .with_columns(["NCT ID", "Sponsor", "Phase"])
+            .with_sheet_name("Trials")
+            .into(),
+    ]);
+```
+
+Completed files arrive on `DeepResearchStatusResponse::deliverables` as `DeliverableResult`s with a `url` and a `status` (`DeliverableStatus::Completed`, `Failed` or `Pending`). A failed deliverable does not fail the report. `with_deliverables` also still accepts the `Vec<serde_json::Value>` form from 0.3.x.
 
 ### DeepResearchStatusResponse
 
 Fields:
 - `success: bool` - Whether request succeeded
 - `deepresearch_id: Option<String>` - Task identifier
-- `status: Option<DeepResearchStatus>` - Current status: Queued, Running, Completed, Failed, Cancelled
+- `status: Option<DeepResearchStatus>` - Current status: Queued, Running, AwaitingInput, Paused, Completed, Failed, Cancelled
 - `query: Option<String>` - Original query
 - `mode: Option<DeepResearchMode>` - Research mode used
 - `progress: Option<DeepResearchProgress>` - Current/total steps (when running)
 - `output: Option<serde_json::Value>` - Research output (when completed)
 - `pdf_url: Option<String>` - PDF download URL (if requested)
 - `images: Option<Vec<DeepResearchImage>>` - Generated images
+- `deliverables: Option<Vec<DeliverableResult>>` - Generated files
 - `sources: Option<Vec<DeepResearchSource>>` - Sources used
 - `usage: Option<DeepResearchUsage>` - Cost breakdown
+
+## Monitor
+
+A monitor is a standing query. Every newly processed item from the academic sources (`arxiv`, `pubmed`, `biorxiv`, `medrxiv`, `chemrxiv`, `clinicaltrials`, `patents_us`, `patents_eu`) is scored against your active monitors, and a match is recorded as an alert. Monitor is available on every plan until 1 January 2027, billed in credits; from then it needs a subscription plan. It works with every API key, including a budget-capped one. A monitor's spend counts against the cap of the key that created it, so a capped key is the recommended way to bound what a monitor can spend.
+
+A monitor has three independent, optional features, each off (`null`) by default:
+
+- **`digest`** (`with_digest(MonitorDigest)`): when you hear about matches. Off, each match is delivered as it happens; on, matches are batched and delivered once per run (`MonitorDigest::daily()`, `weekly([1, 4])`, `monthly([1])`, with `with_at("08:00")` and `with_timezone("Europe/London")`; an empty `MonitorDigest::new()` is daily at 09:00 UTC).
+- **`deep_research`** (`with_deep_research(MonitorDeepResearchOptions)`): off, each match is an alert only; on, a paid DeepResearch task runs per match, or one per digest run. `MonitorDeepResearchOptions::new()` turns it on with the defaults.
+- **`extract`** (`with_extract(MonitorExtract)`): structured JSON per match instead of research.
+
+On update, `clear_digest()` and `clear_deep_research()` send `null` to turn a feature off; research keeps its stored mode, brief and settings for when you turn it on again. On the returned `Monitor`, `digest` and `deep_research` are `None` while off.
+
+An active monitor is charged per UTC day for the sources it watches: `arxiv` 40 credits, `pubmed` 20, the other six 5 each. Pin sources with `with_sources`; omitting them watches all 8 for 90 credits/day. `with_email_recipients` takes the account emails of members of your own organisation; any other address is rejected with `422 email_recipient_not_member`.
+
+```rust
+use valyu::{
+    MonitorAlertStatus, MonitorAlertsListOptions, MonitorCreateRequest,
+    MonitorDeepResearchOptions, MonitorDigest, MonitorExtract, MonitorMode, MonitorUpdateRequest,
+    ValyuClient,
+};
+
+let client = ValyuClient::from_env()?;
+
+// Alerts only, pushed to a webhook
+let monitor = client
+    .monitor_create(
+        &MonitorCreateRequest::new("in vivo CRISPR base editing")
+            .with_name("CRISPR delivery")
+            .with_sources(["arxiv", "biorxiv"]) // 40 + 5 = 45 credits/day; omitted = all 8 = 90 credits/day
+            .with_webhook_url("https://example.com/hooks/valyu"),
+    )
+    .await?;
+// Store this now: it is only returned on create, webhook URL change and rotation.
+let webhook_secret = monitor.webhook_secret.clone();
+
+// Switch to a weekly research digest on Mondays and Thursdays at 08:00 London time
+client
+    .monitor_update(
+        &monitor.id,
+        &MonitorUpdateRequest::new()
+            .with_digest(
+                MonitorDigest::weekly([1, 4])
+                    .with_at("08:00")
+                    .with_timezone("Europe/London"),
+            )
+            .with_deep_research(MonitorDeepResearchOptions::new().with_mode(MonitorMode::Fast)),
+    )
+    .await?;
+
+// Back to alerts only, still batched in the weekly digest
+client
+    .monitor_update(&monitor.id, &MonitorUpdateRequest::new().clear_deep_research())
+    .await?;
+
+// Pull alerts that started research
+let alerts = client
+    .monitor_alerts_list(Some(&MonitorAlertsListOptions {
+        monitor_id: Some(monitor.id.clone()),
+        status: Some(MonitorAlertStatus::Started),
+        ..Default::default()
+    }))
+    .await?;
+for alert in &alerts.alerts {
+    // Poll alert.deepresearch_id with deepresearch_status, using the key that created the monitor
+    println!("{:?} {:?} {:?}", alert.item.title, alert.score, alert.deepresearch_id);
+}
+
+client.monitor_pause(&monitor.id).await?;
+client.monitor_resume(&monitor.id).await?;
+
+// JSON output: each match read into a schema (2 credits per match), on `alert.extracted`
+let trials = client
+    .monitor_create(
+        &MonitorCreateRequest::new("Phase 3 trials of GLP-1 drugs")
+            .with_sources(["clinicaltrials"])
+            .with_extract(MonitorExtract::new(serde_json::json!({
+                "type": "object",
+                "properties": {
+                    "sponsor": { "type": "string" },
+                    "enrollment": { "type": "integer", "nullable": true }
+                }
+            }))),
+    )
+    .await?;
+```
+
+JSON output cannot be combined with DeepResearch or a digest. Turn it off later with `MonitorUpdateRequest::new().clear_extract()`.
+
+| Method | Route |
+|---|---|
+| `monitor_create(&MonitorCreateRequest)` | `POST /v1/monitor` |
+| `monitor_list(Option<&MonitorListOptions>)` | `GET /v1/monitor` |
+| `monitor_get(id)` | `GET /v1/monitor/{id}` |
+| `monitor_update(id, &MonitorUpdateRequest)` | `PATCH /v1/monitor/{id}` |
+| `monitor_pause(id)` / `monitor_resume(id)` | `PATCH /v1/monitor/{id}` with `active` |
+| `monitor_delete(id)` | `DELETE /v1/monitor/{id}` |
+| `monitor_test_webhook(id)` | `POST /v1/monitor/{id}/webhook/test` |
+| `monitor_rotate_webhook_secret(id)` | `POST /v1/monitor/{id}/webhook/rotate` |
+| `monitor_alerts_list(Option<&MonitorAlertsListOptions>)` | `GET /v1/monitor/alerts` |
+| `monitor_alerts_get(alert_id)` | `GET /v1/monitor/alerts/{id}` |
+| `monitor_feedback_submit(alert_id, &MonitorFeedbackRequest)` | `POST /v1/monitor/alerts/{id}/feedback` |
+| `monitor_feedback_get(alert_id)` | `GET /v1/monitor/alerts/{id}/feedback` |
+| `monitor_feedback_delete(alert_id)` | `DELETE /v1/monitor/alerts/{id}/feedback` |
+| `monitor_feedback_list(monitor_id, limit)` | `GET /v1/monitor/{id}/feedback` |
+
+On `MonitorUpdateRequest`, `with_*` sets a field and `clear_*` sends an explicit `null` (for example `clear_name()`, `clear_webhook_url()`, `clear_sources()` to watch every source, `clear_digest()`, `clear_deep_research()`). Fields you do not touch are not sent.
+
+String-valued fields (`MonitorDigestEvery`, `MonitorMode`, `MonitorAlertStatus`, `MonitorPausedReason`) are enums with an `Other(String)` fallback, so a value added by the API later deserializes instead of failing and round-trips unchanged. Fields the API adds later are kept in `extra` on `Monitor`, `MonitorAlert` and `MonitorAlertItem` (for example `alert.item.extra["nct_id"]`). Errors from the Monitor API are `ValyuError::Problem` with the RFC 9457 `code`, `hint`, `field_errors` and `recovery` (for example `recovery.monitor_id` on `409 monitor_exists`); its message includes the hint.
+
+When the creating key's spend cap or the organisation's balance cannot pay a monitor's charge, the system pauses it (`active: false`) and sets `paused_reason` to `MonitorPausedReason::SpendCapReached` or `MonitorPausedReason::InsufficientCredits` (or, from 1 January 2027, `MonitorPausedReason::SubscriptionRequired` for an organisation without a subscription plan). `paused_reason` is `None` while the monitor is active and when you paused it yourself (`monitor_pause` or `pause_at`). `monitor_create` and `monitor_resume` return `402` with code `spend_cap_reached` or `insufficient_credits` when today's charge cannot be paid: raise the key's spend cap on the platform API keys page, or top up, then try again. From 1 January 2027 an organisation without a subscription plan gets `403 subscription_required` on every Monitor call, create and resume included, with `recovery.upgrade_url` to subscribe.
+
+A create retried after its first attempt succeeded returns `409 monitor_exists`, and the webhook secret went to the lost response: call `monitor_rotate_webhook_secret(recovery.monitor_id)` to get a new one on `webhook_secret`.
+
+`monitor_test_webhook` sends a signed `monitor.test` event once and reports how your endpoint answered in `delivered`, `receiver_status_code` and `receiver_error`.
+
+### Verifying Monitor webhooks
+
+Every delivery is signed twice with the monitor's `webhook_secret`: with [Standard Webhooks](https://www.standardwebhooks.com/) headers (`webhook-id`, `webhook-timestamp`, `webhook-signature`) and with the original `X-Valyu-Signature` / `X-Valyu-Timestamp` headers. Verify the **raw** request body before parsing it. `verify_monitor_webhook` does it in one call from the request headers: any iterator of `(name, value)` pairs, including `http::HeaderMap` (`req.headers()` in axum, hyper or actix). It checks the Standard Webhooks signature and falls back to the Valyu one.
+
+```rust
+use valyu::verify_monitor_webhook;
+
+fn handle(raw_body: &[u8], headers: &http::HeaderMap, webhook_secret: &str) -> bool {
+    verify_monitor_webhook(raw_body, headers, webhook_secret) // false: reject with 401
+}
+```
+
+To check one scheme from individual header values, use `verify_monitor_webhook_signature`:
+
+```rust
+use valyu::{verify_monitor_webhook_signature, MonitorWebhookEvent, MonitorWebhookVerifyOptions};
+
+fn handle_delivery(
+    raw_body: &[u8],
+    webhook_id: &str,        // `webhook-id` header
+    webhook_timestamp: &str, // `webhook-timestamp` header
+    webhook_signature: &str, // `webhook-signature` header
+    webhook_secret: &str,    // from monitor_create / monitor_rotate_webhook_secret
+) -> Option<MonitorWebhookEvent> {
+    let options = MonitorWebhookVerifyOptions::new().with_webhook_id(webhook_id);
+    if !verify_monitor_webhook_signature(raw_body, webhook_signature, webhook_timestamp, webhook_secret, &options) {
+        return None; // reject with 401
+    }
+    serde_json::from_slice(raw_body).ok()
+}
+```
+
+- Standard Webhooks signatures are `v1,` + base64 HMAC-SHA256 over `"<webhook-id>.<timestamp>.<raw body>"`, keyed with the base64-decoded secret (a `whsec_` prefix is accepted). Any one of several space-separated signatures may match.
+- For the legacy headers, use `MonitorWebhookVerifyOptions::new()` without a webhook id and pass `X-Valyu-Signature` and `X-Valyu-Timestamp`.
+- Timestamps more than 300 seconds from now are rejected; change this with `with_tolerance_seconds`.
+- Verification compares in constant time and returns `false` (never panics) for empty, malformed or non-UTF-8 input.
+- Deliveries are at least once: deduplicate on `webhook-id`.
+- Clinical trials and patents: Clinical trial alerts also carry `alert.clinical_trial`: `nct_id`, `is_new` (a new registration or an update), `overall_status`, `phases`, `enrollment`, `has_results` and `changes` (each tracked field that moved since the trial's previous revision, with `from` and `to`). One alert is one registry revision, so a study can alert more than once. Patent alerts carry `alert.patent`: `patent_uid`, `patent_number`, `kind_code`, `assignee`, `filing_date` and `ipc`. Clinical trials arrive daily, US patents weekly on Tuesdays and European patents on Wednesdays.
+- Webhook payloads: `MonitorWebhookEvent` parses `monitor.alert`, `monitor.digest`, `monitor.test` and `monitor.paused` bodies; unknown event types parse as `MonitorWebhookEvent::Unknown`. A digest from a monitor with research off has `deepresearch_id: None`. `MonitorWebhookEvent::Paused { monitor_id, paused_reason, paused_at }` is sent once when the system pauses a monitor for its key's spend cap, the organisation's balance or, from 1 January 2027, a missing subscription plan (the owner also gets one email).
+
+See [`examples/monitor.rs`](./examples/monitor.rs), which also checks the published test vector.
 
 ## Examples
 
@@ -611,7 +800,7 @@ use valyu::{DeepResearchCreateRequest, DeepResearchMode};
 
 // Create a research task
 let request = DeepResearchCreateRequest::new("What are the key differences between RAG and fine-tuning?")
-    .with_mode(DeepResearchMode::Lite)
+    .with_mode(DeepResearchMode::Standard)
     .with_output_formats(vec!["markdown".to_string()]);
 
 let task = client.deepresearch_create(&request).await?;
@@ -659,6 +848,9 @@ cargo run --example answer_structured
 # DeepResearch async research tasks
 cargo run --example deepresearch
 
+# Monitor API and webhook verification
+cargo run --example monitor
+
 # Custom HTTP client configuration
 cargo run --example custom_client
 ```
@@ -672,82 +864,16 @@ cp .env.example .env
 
 ## Known Limitations
 
-As an alpha release, there are some known limitations:
-
-### Current Limitations
-
-- **No built-in retry logic**: The SDK does not automatically retry requests that fail due to transient errors (503 Service Unavailable, 429 Rate Limit). Implement your own retry logic with exponential backoff if needed.
-
-- **No automatic rate limiting**: Rate limit management is left to the user. If you receive 429 errors, implement delays between requests or use a rate limiting library.
-
-- **No streaming support**: All responses are returned as complete objects. If the API adds streaming in the future, SDK updates will be required.
-
-- **Limited client-side validation**: The SDK performs minimal validation on request parameters (e.g., checking ranges for `max_num_results`). Invalid parameters will result in API errors.
-
-- **No pagination support**: If the API adds pagination for large result sets in the future, SDK updates will be needed.
-
-- **Alpha status**: As an alpha release, some APIs and type signatures may change based on user feedback. We will follow semantic versioning for breaking changes.
-
-### Workarounds
-
-#### Implementing Retry Logic
-
-```rust
-use valyu::{ValyuClient, ValyuError};
-use std::time::Duration;
-use tokio::time::sleep;
-
-async fn search_with_retry(
-    client: &ValyuClient,
-    query: &str,
-    max_retries: u32,
-) -> Result<valyu::DeepSearchResponse, ValyuError> {
-    let mut retries = 0;
-
-    loop {
-        match client.search(query).await {
-            Ok(response) => return Ok(response),
-            Err(ValyuError::RateLimitExceeded) | Err(ValyuError::ServiceUnavailable) => {
-                if retries >= max_retries {
-                    return Err(ValyuError::ServiceUnavailable);
-                }
-                retries += 1;
-                let delay = Duration::from_secs(2_u64.pow(retries));
-                sleep(delay).await;
-            }
-            Err(e) => return Err(e),
-        }
-    }
-}
-```
-
-#### Rate Limiting
-
-```rust
-use tokio::time::{sleep, Duration};
-
-// Simple rate limiter: max 10 requests per second
-let mut last_request = std::time::Instant::now();
-let min_interval = Duration::from_millis(100);
-
-for query in queries {
-    let elapsed = last_request.elapsed();
-    if elapsed < min_interval {
-        sleep(min_interval - elapsed).await;
-    }
-
-    let response = client.search(&query).await?;
-    last_request = std::time::Instant::now();
-}
-```
-
-We welcome feedback on these limitations and suggestions for improvement!
+- **Retries cover rate limits only**: `429` responses are retried automatically (see `with_max_rate_limit_retries`). Other transient failures (`503`, network errors) are returned to you; retry them with your own backoff.
+- **No streaming**: responses are returned as complete objects.
+- **Limited client-side validation**: invalid parameters are reported by the API as errors.
+- **Pre-1.0**: minor versions may contain breaking changes; see [CHANGELOG.md](./CHANGELOG.md).
 
 ## Getting Started
 
-1. **Sign up** for a free account at [platform.valyu.ai](https://platform.valyu.ai) and get $10 free credits
+1. **Sign up** for a free account at [platform.valyu.ai](https://platform.valyu.ai) and get free credits
 2. **Get your API key** from the dashboard
-3. **Install the SDK**: Add `valyu = "0.1"` to your `Cargo.toml`
+3. **Install the SDK**: Add `valyu = "0.4"` to your `Cargo.toml`
 4. **Start building** with the examples above
 
 ## Documentation
@@ -759,14 +885,14 @@ We welcome feedback on these limitations and suggestions for improvement!
 
 ## Minimum Supported Rust Version (MSRV)
 
-This crate requires Rust 1.70 or later.
+The crate is tested on stable Rust. With the latest compatible dependency versions, building needs Rust 1.88 or later (required by the ICU crates that `url` depends on).
 
 ## Support
 
 - **Documentation**: [docs.valyu.ai](https://docs.valyu.ai)
 - **API Reference**: Full parameter documentation above
 - **Examples**: Check the [examples/](./examples) directory in this repository
-- **Issues**: [Report bugs on GitHub](https://github.com/valyu-network/valyu-rust/issues)
+- **Issues**: [Report bugs on GitHub](https://github.com/valyuAI/valyu-rust/issues)
 - **Platform**: [platform.valyu.ai](https://platform.valyu.ai)
 
 ## License

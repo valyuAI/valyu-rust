@@ -9,8 +9,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     dotenvy::dotenv().ok();
 
     // Get API key from environment
-    let api_key = env::var("VALYU_API_KEY")
-        .expect("VALYU_API_KEY must be set in .env file");
+    let api_key = env::var("VALYU_API_KEY").expect("VALYU_API_KEY must be set in .env file");
 
     // Create the Valyu client
     let client = ValyuClient::new(api_key);
@@ -30,7 +29,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Search type: {:?}", request.search_type);
     println!("Response length: {:?}", request.response_length);
     println!("Relevance threshold: {:?}", request.relevance_threshold);
-    println!("Date range: {} to {}\n",
+    println!(
+        "Date range: {} to {}\n",
         request.start_date.as_deref().unwrap_or("N/A"),
         request.end_date.as_deref().unwrap_or("N/A")
     );
@@ -58,7 +58,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("\n📊 Found {} results\n", results.len());
 
         for (idx, result) in results.iter().enumerate() {
-            println!("[{}] {}", idx + 1, result.title.as_deref().unwrap_or("Untitled"));
+            println!(
+                "[{}] {}",
+                idx + 1,
+                result.title.as_deref().unwrap_or("Untitled")
+            );
 
             if let Some(url) = &result.url {
                 println!("    URL: {}", url);

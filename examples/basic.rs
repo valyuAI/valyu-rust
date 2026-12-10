@@ -9,8 +9,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     dotenvy::dotenv().ok();
 
     // Get API key from environment
-    let api_key = env::var("VALYU_API_KEY")
-        .expect("VALYU_API_KEY must be set in .env file");
+    let api_key = env::var("VALYU_API_KEY").expect("VALYU_API_KEY must be set in .env file");
 
     // Create the Valyu client
     let client = ValyuClient::new(api_key);
@@ -49,7 +48,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("{}", "=".repeat(80));
 
         for (idx, result) in results.iter().enumerate() {
-            println!("\n[{}] {}", idx + 1, result.title.as_deref().unwrap_or("Untitled"));
+            println!(
+                "\n[{}] {}",
+                idx + 1,
+                result.title.as_deref().unwrap_or("Untitled")
+            );
 
             if let Some(url) = &result.url {
                 println!("🔗 URL: {}", url);
@@ -70,10 +73,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
 
             if let Some(content) = &result.content {
-                let preview = if content.len() > 200 {
-                    format!("{}...", &content[..200])
+                let text = content
+                    .as_str()
+                    .map(String::from)
+                    .unwrap_or_else(|| content.to_string());
+                let preview = if text.len() > 200 {
+                    format!("{}...", &text[..200])
                 } else {
-                    content.clone()
+                    text
                 };
                 println!("\n{}", preview);
             }
