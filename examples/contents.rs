@@ -9,8 +9,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     dotenvy::dotenv().ok();
 
     // Get API key from environment
-    let api_key = env::var("VALYU_API_KEY")
-        .expect("VALYU_API_KEY must be set in .env file");
+    let api_key = env::var("VALYU_API_KEY").expect("VALYU_API_KEY must be set in .env file");
 
     // Create the Valyu client
     let client = ValyuClient::new(api_key);
@@ -67,7 +66,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("{}", "=".repeat(80));
 
         for (idx, result) in results.iter().enumerate() {
-            println!("\n[{}] {}", idx + 1, result.title.as_deref().unwrap_or("Untitled"));
+            println!(
+                "\n[{}] {}",
+                idx + 1,
+                result.title.as_deref().unwrap_or("Untitled")
+            );
 
             if let Some(url) = &result.url {
                 println!("🔗 URL: {}", url);

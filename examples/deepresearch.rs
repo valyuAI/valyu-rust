@@ -19,10 +19,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Example 1: Create a basic research task
     println!("1. Creating a basic research task...");
-    let request =
-        DeepResearchCreateRequest::new("What are the key differences between RAG and fine-tuning for LLMs?")
-            .with_mode(DeepResearchMode::Lite)
-            .with_output_formats(vec!["markdown".to_string()]);
+    let request = DeepResearchCreateRequest::new(
+        "What are the key differences between RAG and fine-tuning for LLMs?",
+    )
+    .with_mode(DeepResearchMode::Standard)
+    .with_output_formats(vec!["markdown".to_string()]);
 
     let task = client.deepresearch_create(&request).await?;
 
@@ -39,8 +40,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let result = client
         .deepresearch_wait(
-            task_id,
-            5,   // Poll every 5 seconds
+            task_id, 5,   // Poll every 5 seconds
             900, // Timeout after 15 minutes
         )
         .await?;
@@ -86,7 +86,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         if !images.is_empty() {
             println!("\n=== Generated Images ({}) ===", images.len());
             for (i, img) in images.iter().enumerate() {
-                println!("{}. {} ({})", i + 1, img.title, img.image_type);
+                println!(
+                    "{}. {} ({})",
+                    i + 1,
+                    img.title.as_deref().unwrap_or("Untitled"),
+                    img.image_type
+                );
                 println!("   URL: {}", img.image_url);
             }
         }

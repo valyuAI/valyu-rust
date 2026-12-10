@@ -2,122 +2,134 @@
 //!
 //! Official Rust SDK for the [Valyu AI API](https://valyu.ai).
 //!
-//! Valyu provides advanced AI-powered search capabilities, combining web search
-//! with proprietary data sources to deliver comprehensive, relevant results.
-//!
-//! ## Quick Start
-//!
-//! Add this to your `Cargo.toml`:
-//!
-//! ```toml
-//! [dependencies]
-//! valyu = "0.1"
-//! tokio = { version = "1", features = ["full"] }
-//! ```
-//!
-//! ## Basic Usage
-//!
-//! ```no_run
-//! use valyu::ValyuClient;
-//!
-//! #[tokio::main]
-//! async fn main() -> Result<(), Box<dyn std::error::Error>> {
-//!     // Create a client with your API key
-//!     let client = ValyuClient::new("your-api-key");
-//!
-//!     // Perform a simple search
-//!     let response = client.search("quantum computing").await?;
-//!
-//!     // Process results
-//!     if let Some(results) = &response.results {
-//!         for result in results {
-//!             println!("{}: {}",
-//!                 result.title.as_deref().unwrap_or("Untitled"),
-//!                 result.url.as_deref().unwrap_or("No URL")
-//!             );
-//!         }
-//!     }
-//!
-//!     Ok(())
-//! }
-//! ```
-//!
-//! ## Advanced Usage
-//!
-//! Use the builder pattern for more control over search parameters:
-//!
-//! ```no_run
-//! use valyu::{ValyuClient, DeepSearchRequest};
-//!
-//! #[tokio::main]
-//! async fn main() -> Result<(), Box<dyn std::error::Error>> {
-//!     let client = ValyuClient::new("your-api-key");
-//!
-//!     let request = DeepSearchRequest::new("artificial intelligence")
-//!         .with_max_results(10)
-//!         .with_search_type("web")
-//!         .with_fast_mode(true)
-//!         .with_response_length("medium")
-//!         .with_date_range("2024-01-01", "2024-12-31");
-//!
-//!     let response = client.deep_search(&request).await?;
-//!
-//!     println!("Transaction ID: {}", response.tx_id.as_deref().unwrap_or("N/A"));
-//!     println!("Cost: ${:.4}", response.total_deduction_dollars.unwrap_or(0.0));
-//!
-//!     Ok(())
-//! }
-//! ```
-//!
-//! ## Features
-//!
-//! - **Type-safe API**: Full type coverage with serde support
-//! - **Async/await**: Built on tokio and reqwest for async operations
-//! - **Builder pattern**: Fluent interface for constructing requests
-//! - **Comprehensive error handling**: Detailed error types for all failure cases
-//! - **Well documented**: Extensive documentation and examples
-//!
-//! ## Error Handling
-//!
-//! The SDK uses a custom [`ValyuError`] type for all errors:
-//!
-//! ```no_run
-//! use valyu::{ValyuClient, ValyuError};
-//!
-//! #[tokio::main]
-//! async fn main() {
-//!     let client = ValyuClient::new("your-api-key");
-//!
-//!     match client.search("test").await {
-//!         Ok(response) => println!("Success!"),
-//!         Err(ValyuError::InvalidApiKey) => eprintln!("Invalid API key"),
-//!         Err(ValyuError::RateLimitExceeded) => eprintln!("Rate limit exceeded"),
-//!         Err(e) => eprintln!("Error: {}", e),
-//!     }
-//! }
-//! ```
+//! Covers Search, Contents (sync & async jobs), Answer, DeepResearch (including HITL,
+//! deliverables, tools, and workflows), Batch, Datasources, Workflows, Monitor, and
+//! webhook signature verification.
 
 #![warn(missing_docs)]
 #![warn(clippy::all)]
 
-mod client;
-mod error;
-mod types;
+#[macro_use]
+mod string_enum;
 
-// Re-export public API
+/// DeepResearch Batch API types.
+pub mod batch;
+mod client;
+/// Datasources API types.
+pub mod datasources;
+mod error;
+/// Monitor API types.
+pub mod monitor;
+mod types;
+/// Webhook signature verification helpers.
+pub mod webhooks;
+/// Workflows API types.
+pub mod workflows;
+
+// Re-export core client, errors, and webhook helpers
 pub use client::ValyuClient;
-pub use error::{Result, ValyuError};
+pub use error::{
+    FieldError, ProblemDetail, RateLimitDetail, RateLimitEndpoint, Result, ValyuError,
+};
+pub use webhooks::{
+    verify_contents_webhook_signature, verify_monitor_webhook, verify_monitor_webhook_signature,
+    verify_monitor_webhook_with_options, MonitorWebhookVerifyOptions,
+};
+
+// Re-export Search, Contents, Answer, and DeepResearch types
 pub use types::{
-    // DeepSearch API
-    DeepSearchRequest, DeepSearchResponse, ResultsBySource, SearchResult,
-    // Contents API
-    ContentResult, ContentsRequest, ContentsResponse, ResponseLength, SummaryOption,
     // Answer API
-    AnswerCost, AnswerRequest, AnswerResponse, AnswerSearchMetadata, AnswerSearchResult, AiUsage,
+    AiUsage,
     // DeepResearch API
-    DeepResearchCreateRequest, DeepResearchCreateResponse, DeepResearchFileAttachment,
-    DeepResearchImage, DeepResearchListResponse, DeepResearchMCPServerConfig, DeepResearchMode,
-    DeepResearchOperationResponse, DeepResearchProgress, DeepResearchSearchConfig,
-    DeepResearchSource, DeepResearchStatus, DeepResearchStatusResponse, DeepResearchTaskListItem,
+    AlertEmail,
+    AlertEmailConfig,
+    AnswerCost,
+    AnswerRequest,
+    AnswerResponse,
+    AnswerSearchMetadata,
+    AnswerSearchResult,
+    // Contents API
+    CacheState,
+    ContentResult,
+    ContentsAsyncJobResponse,
+    ContentsJobResponse,
+    ContentsJobStatus,
+    ContentsJobWaitOptions,
+    ContentsRequest,
+    ContentsResponse,
+    CoverArt,
+    DeepResearchAssetResponse,
+    DeepResearchCostDetail,
+    DeepResearchCreateRequest,
+    DeepResearchCreateResponse,
+    DeepResearchFileAttachment,
+    DeepResearchImage,
+    DeepResearchListResponse,
+    DeepResearchMCPServerConfig,
+    DeepResearchMode,
+    DeepResearchOperationResponse,
+    DeepResearchProgress,
+    DeepResearchRespondResponse,
+    DeepResearchSearchConfig,
+    DeepResearchSource,
+    DeepResearchStatus,
+    DeepResearchStatusResponse,
+    DeepResearchTaskListItem,
+    DeepResearchTogglePublicResponse,
+    DeepResearchTools,
     DeepResearchUsage,
+    // Search & Feedback API
+    DeepSearchRequest,
+    DeepSearchResponse,
+    Deliverable,
+    DeliverableInput,
+    DeliverableResult,
+    DeliverableStatus,
+    DeliverableType,
+    ExtractionMetadata,
+    FeedbackRequest,
+    FeedbackResponse,
+    FeedbackSentiment,
+    // Shared
+    HistoricalCacheStrict,
+    HitlConfig,
+    Interaction,
+    InteractionHistoryEntry,
+    ResponseLength,
+    ResponseWarning,
+    ResultsBySource,
+    SearchRequest,
+    SearchResponse,
+    SearchResult,
+    SummaryOption,
+    ToolConfig,
+    ToolSetting,
+    WorkflowRunInfo,
+};
+
+// Re-export Batch, Datasources, Workflows, and Monitor types
+pub use batch::{
+    AddBatchTasksResponse, BatchCounts, BatchPagination, BatchStatus, BatchStatusResponse,
+    BatchTaskCreated, BatchTaskInput, BatchTaskListItem, BatchWaitOptions, CancelBatchResponse,
+    CreateBatchRequest, CreateBatchResponse, DeepResearchBatch, ListBatchTasksOptions,
+    ListBatchTasksResponse, ListBatchesResponse,
+};
+pub use datasources::{
+    Datasource, DatasourceCategory, DatasourceCoverage, DatasourcePricing,
+    DatasourcesCategoriesResponse, DatasourcesListResponse,
+};
+pub use monitor::{
+    Monitor, MonitorAlert, MonitorAlertItem, MonitorAlertStatus, MonitorAlertsListOptions,
+    MonitorAlertsListResponse, MonitorClinicalTrial, MonitorClinicalTrialChange,
+    MonitorCreateRequest, MonitorDeepResearch, MonitorDeepResearchOptions, MonitorDeleteResponse,
+    MonitorDigest, MonitorDigestEvery, MonitorExtract, MonitorFeedback,
+    MonitorFeedbackDeleteResponse, MonitorFeedbackListResponse, MonitorFeedbackRequest,
+    MonitorListOptions, MonitorListResponse, MonitorMode, MonitorPatent, MonitorPausedReason,
+    MonitorPricing, MonitorUpdateRequest, MonitorWebhookEvent, MonitorWebhookTestResponse,
+};
+pub use workflows::{
+    ResolvedWorkflowTemplate, Workflow, WorkflowCreateRequest, WorkflowDeleteResponse,
+    WorkflowDeliverable, WorkflowPreviewRequest, WorkflowPreviewResponse, WorkflowTools,
+    WorkflowUpdateRequest, WorkflowVariable, WorkflowVariableValidation, WorkflowVersionInput,
+    WorkflowVersionSummary, WorkflowVersionsResponse, WorkflowsListOptions, WorkflowsListResponse,
 };

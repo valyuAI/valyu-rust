@@ -9,8 +9,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     dotenvy::dotenv().ok();
 
     // Get API key from environment
-    let api_key = env::var("VALYU_API_KEY")
-        .expect("VALYU_API_KEY must be set in .env file");
+    let api_key = env::var("VALYU_API_KEY").expect("VALYU_API_KEY must be set in .env file");
 
     // Create the Valyu client
     let client = ValyuClient::new(api_key);
@@ -21,8 +20,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("❓ Question: {}\n", query);
 
     // Build the request with custom parameters
-    let request = AnswerRequest::new(query)
-        .with_search_type("web");
+    let request = AnswerRequest::new(query).with_search_type("web");
 
     println!("🔍 Searching for sources and generating answer...\n");
 
@@ -56,7 +54,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("{}", "-".repeat(80));
 
             for (idx, source) in sources.iter().enumerate() {
-                println!("\n[{}] {}", idx + 1, source.title.as_deref().unwrap_or("Untitled"));
+                println!(
+                    "\n[{}] {}",
+                    idx + 1,
+                    source.title.as_deref().unwrap_or("Untitled")
+                );
 
                 if let Some(url) = &source.url {
                     println!("    🔗 {}", url);

@@ -10,8 +10,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     dotenvy::dotenv().ok();
 
     // Get API key from environment
-    let api_key = env::var("VALYU_API_KEY")
-        .expect("VALYU_API_KEY must be set in .env file");
+    let api_key = env::var("VALYU_API_KEY").expect("VALYU_API_KEY must be set in .env file");
 
     // Create a custom HTTP client with specific timeout and retry settings
     let http_client = reqwest::Client::builder()
@@ -25,9 +24,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("🔍 Searching with custom HTTP client configuration...\n");
 
     // Perform a search
-    let response = client
-        .search("machine learning frameworks")
-        .await?;
+    let response = client.search("machine learning frameworks").await?;
 
     println!("✅ Success!");
 
@@ -35,7 +32,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("📚 Found {} results", results.len());
 
         for (idx, result) in results.iter().take(3).enumerate() {
-            println!("\n[{}] {}", idx + 1, result.title.as_deref().unwrap_or("Untitled"));
+            println!(
+                "\n[{}] {}",
+                idx + 1,
+                result.title.as_deref().unwrap_or("Untitled")
+            );
             if let Some(url) = &result.url {
                 println!("    {}", url);
             }
