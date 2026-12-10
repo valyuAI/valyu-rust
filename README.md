@@ -407,7 +407,7 @@ Fields:
 
 ## Monitor
 
-A monitor is a standing query. Every newly processed item from the academic sources (`arxiv`, `pubmed`, `biorxiv`, `medrxiv`, `chemrxiv`, `clinicaltrials`, `patents_us`, `patents_eu`) is scored against your active monitors, and a match is recorded as an alert. Monitor is available on every plan until 1 January 2027, billed in credits; from then it needs a subscription plan. Creating a monitor, or turning research or JSON output on, needs an API key without a spend cap.
+A monitor is a standing query. Every newly processed item from the academic sources (`arxiv`, `pubmed`, `biorxiv`, `medrxiv`, `chemrxiv`, `clinicaltrials`, `patents_us`, `patents_eu`) is scored against your active monitors, and a match is recorded as an alert. Monitor is available on every plan until 1 January 2027, billed in credits; from then it needs a subscription plan. It works with every API key, including a budget-capped one. A monitor's spend counts against the cap of the key that created it, so a capped key is the recommended way to bound what a monitor can spend.
 
 A monitor has three independent, optional features, each off (`null`) by default:
 
@@ -514,7 +514,7 @@ On `MonitorUpdateRequest`, `with_*` sets a field and `clear_*` sends an explicit
 
 String-valued fields (`MonitorDigestEvery`, `MonitorMode`, `MonitorAlertStatus`, `MonitorPausedReason`) are enums with an `Other(String)` fallback, so a value added by the API later deserializes instead of failing and round-trips unchanged. Fields the API adds later are kept in `extra` on `Monitor`, `MonitorAlert` and `MonitorAlertItem` (for example `alert.item.extra["nct_id"]`). Errors from the Monitor API are `ValyuError::Problem` with the RFC 9457 `code`, `hint`, `field_errors` and `recovery` (for example `recovery.monitor_id` on `409 monitor_exists`); its message includes the hint.
 
-When the system pauses a monitor (`active: false`), `paused_reason` says why (for example, from 1 January 2027, `MonitorPausedReason::SubscriptionRequired` for an organisation without a subscription plan). `paused_reason` is `None` while the monitor is active and when you paused it yourself (`monitor_pause` or `pause_at`). From 1 January 2027 an organisation without a subscription plan gets `403 subscription_required` on every Monitor call, create and resume included, with `recovery.upgrade_url` to subscribe.
+When the creating key's spend cap or the organisation's balance cannot pay a monitor's charge, the system pauses it (`active: false`) and sets `paused_reason` to `MonitorPausedReason::SpendCapReached` or `MonitorPausedReason::InsufficientCredits` (or, from 1 January 2027, `MonitorPausedReason::SubscriptionRequired` for an organisation without a subscription plan). `paused_reason` is `None` while the monitor is active and when you paused it yourself (`monitor_pause` or `pause_at`). `monitor_create` and `monitor_resume` return `402` with code `spend_cap_reached` or `insufficient_credits` when today's charge cannot be paid: raise the key's spend cap on the platform API keys page, or top up, then try again. From 1 January 2027 an organisation without a subscription plan gets `403 subscription_required` on every Monitor call, create and resume included, with `recovery.upgrade_url` to subscribe.
 
 A create retried after its first attempt succeeded returns `409 monitor_exists`, and the webhook secret went to the lost response: call `monitor_rotate_webhook_secret(recovery.monitor_id)` to get a new one on `webhook_secret`.
 
@@ -558,7 +558,7 @@ fn handle_delivery(
 - Verification compares in constant time and returns `false` (never panics) for empty, malformed or non-UTF-8 input.
 - Deliveries are at least once: deduplicate on `webhook-id`.
 - Clinical trials and patents: Clinical trial alerts also carry `alert.clinical_trial`: `nct_id`, `is_new` (a new registration or an update), `overall_status`, `phases`, `enrollment`, `has_results` and `changes` (each tracked field that moved since the trial's previous revision, with `from` and `to`). One alert is one registry revision, so a study can alert more than once. Patent alerts carry `alert.patent`: `patent_uid`, `patent_number`, `kind_code`, `assignee`, `filing_date` and `ipc`. Clinical trials arrive daily, US patents weekly on Tuesdays and European patents on Wednesdays.
-- Webhook payloads: `MonitorWebhookEvent` parses `monitor.alert`, `monitor.digest`, `monitor.test` and `monitor.paused` bodies; unknown event types parse as `MonitorWebhookEvent::Unknown`. A digest from a monitor with research off has `deepresearch_id: None`. `MonitorWebhookEvent::Paused { monitor_id, paused_reason, paused_at }` is sent once when the system pauses a monitor (the owner also gets one email).
+- Webhook payloads: `MonitorWebhookEvent` parses `monitor.alert`, `monitor.digest`, `monitor.test` and `monitor.paused` bodies; unknown event types parse as `MonitorWebhookEvent::Unknown`. A digest from a monitor with research off has `deepresearch_id: None`. `MonitorWebhookEvent::Paused { monitor_id, paused_reason, paused_at }` is sent once when the system pauses a monitor for its key's spend cap, the organisation's balance or, from 1 January 2027, a missing subscription plan (the owner also gets one email).
 
 See [`examples/monitor.rs`](./examples/monitor.rs), which also checks the published test vector.
 

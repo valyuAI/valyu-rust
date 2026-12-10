@@ -39,11 +39,14 @@ All notable changes to this crate are documented here. This project follows
     `MonitorWebhookEvent::Paused { monitor_id, paused_reason, paused_at }` is
     sent once when the system pauses a monitor.
   - Monitor is available on every plan until 1 January 2027, billed in credits; from then it needs a subscription plan.
-  - Creating a monitor, or turning research or JSON output on, needs an API
-    key without a spend cap.
-  - `Monitor::paused_reason` (`MonitorPausedReason`) says why the system paused
-    a monitor, and is `None` while active or when you paused it. From 1 January
-    2027 an organisation without a subscription plan gets `403 subscription_required` (with
+  - Monitors work with every API key, including budget-capped keys; a
+    monitor's spend counts against the cap of the key that created it.
+    `Monitor::paused_reason` (`MonitorPausedReason`: `SpendCapReached`,
+    `InsufficientCredits`, `SubscriptionRequired`, or `Other(String)`) says why the system paused a
+    monitor, and is `None` while active or when you paused it. Create and resume
+    return `402` with code `spend_cap_reached` or `insufficient_credits` when
+    today's charge cannot be paid. From 1 January 2027 an organisation without a
+    subscription plan gets `403 subscription_required` (with
     `recovery.upgrade_url`) on create and resume, and its monitors pause with
     `SubscriptionRequired`.
   - Monitor errors are returned as `ValyuError::Problem` with the RFC 9457
